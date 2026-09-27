@@ -3,6 +3,7 @@
 #include "user.h"
 
 int main(void) {
-  printf(1, "hello xv6\n");
+  printf(1, "Hello Xv6!\n");
+  hello();
   exit();
 }

@@ -23,7 +23,7 @@ fmtname(char *path)
 }
 
 void
-ls(char *path)
+ls(char *path, int flag)
 {
   char buf[512], *p;
   int fd;
@@ -63,7 +63,13 @@ ls(char *path)
         printf(1, "ls: cannot stat %s\n", buf);
         continue;
       }
-      printf(1, "%s %d %d %d\n", fmtname(buf), st.type, st.ino, st.size);
+      char *name = fmtname(buf);
+      if (name[0] == '.' && !flag) { 
+        continue;
+      } else if (st.type == T_DIR && strlen(p) < DIRSIZ) { 
+        name[strlen(p)] = '/';
+      }
+      printf(1, "%s %d %d %d\n", name, st.type, st.ino, st.size);
     }
     break;
   }
@@ -74,12 +80,31 @@ int
 main(int argc, char *argv[])
 {
   int i;
+  int flag = 0;
+  int paths = 0;
 
   if(argc < 2){
-    ls(".");
+    ls(".", flag);
     exit();
   }
-  for(i=1; i<argc; i++)
-    ls(argv[i]);
+
+  for(i=1; i<argc; i++) {
+    if (strcmp(argv[i], "-a") == 0) {
+      flag = 1;
+    } 
+    else {
+      paths++;
+    }
+  }
+
+  if (paths == 0) {
+    ls(".", flag);
+  }
+
+  for(i=1; i<argc; i++) {
+    if (strcmp(argv[i], "-a") != 0) {
+      ls(argv[i], flag);
+    }
+  }
   exit();
 }
