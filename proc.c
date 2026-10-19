@@ -88,6 +88,7 @@ allocproc(void)
 found:
   p->state = EMBRYO;
   p->pid = nextpid++;
+  p->ticks_running = 0;
 
   release(&ptable.lock);
 
@@ -490,6 +491,23 @@ kill(int pid)
         p->state = RUNNABLE;
       release(&ptable.lock);
       return 0;
+    }
+  }
+  release(&ptable.lock);
+  return -1;
+}
+
+int
+ticks_running(int pid)
+{
+  struct proc *p;
+
+  acquire(&ptable.lock);
+  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+    if(p->state != UNUSED && p->pid == pid){
+      int processTicks = p->ticks_running;  
+      release(&ptable.lock);             
+      return processTicks;                
     }
   }
   release(&ptable.lock);

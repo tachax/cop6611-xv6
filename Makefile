@@ -184,6 +184,7 @@ UPROGS=\
 	_hello\
 	_sleep\
 	_sort\
+	_ticks_running_test\
 
 fs.img: mkfs README sortText.txt sortDups.txt sortNumsText.txt sortNums.txt $(UPROGS)
 	./mkfs fs.img README sortText.txt sortDups.txt sortNumsText.txt sortNums.txt $(UPROGS)
