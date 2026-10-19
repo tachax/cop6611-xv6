@@ -1,0 +1,11 @@
+banana
+Apple
+apple
+cherry
+banana
+Apple
+apple pie
+banana
+cherry
+5
+5

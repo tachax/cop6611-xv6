@@ -183,9 +183,10 @@ UPROGS=\
 	_zombie\
 	_hello\
 	_sleep\
+	_sort\
 
-fs.img: mkfs README $(UPROGS)
-	./mkfs fs.img README $(UPROGS)
+fs.img: mkfs README sortText.txt sortDups.txt sortNumsText.txt sortNums.txt $(UPROGS)
+	./mkfs fs.img README sortText.txt sortDups.txt sortNumsText.txt sortNums.txt $(UPROGS)
 
 -include *.d
 

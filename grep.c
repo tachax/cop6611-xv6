@@ -5,13 +5,31 @@
 #include "user.h"
 
 char buf[1024];
+char lowercaseLine[1024]; 
 int match(char*, char*);
 
+char toLowerChar(char letter) {
+  if (letter >= 'A' && letter <= 'Z') {
+    return letter + ('a' - 'A');
+  }
+  return letter;
+}
+
+void toLowerString(char *destination, char *source) {
+  int charIndex = 0;
+  while (source[charIndex] != '\0') {
+    destination[charIndex] = toLowerChar(source[charIndex]);
+    charIndex++;
+  }
+  destination[charIndex] = '\0';
+}
+
 void
-grep(char *pattern, int fd)
+grep(char *pattern, int fd, int caseInsensitive, int showLineNumbers, int invertMatch)
 {
   int n, m;
   char *p, *q;
+  int lineNumber = 0;
 
   m = 0;
   while((n = read(fd, buf+m, sizeof(buf)-m-1)) > 0){
@@ -20,8 +38,28 @@ grep(char *pattern, int fd)
     p = buf;
     while((q = strchr(p, '\n')) != 0){
       *q = 0;
-      if(match(pattern, p)){
+      lineNumber++;
+
+      char *lineToMatch = p;
+      if (caseInsensitive) {
+        toLowerString(lowercaseLine, p);
+        lineToMatch = lowercaseLine;
+      }
+      int lineMatches = match(pattern, lineToMatch);
+
+      if (invertMatch == 1) {
+        if (lineMatches == 1) {
+          lineMatches = 0;
+        } else {
+          lineMatches = 1;
+        }
+      }
+
+      if (lineMatches == 1) {
         *q = '\n';
+        if (showLineNumbers) {
+          printf(1, "%d:", lineNumber);
+        }
         write(1, p, q+1 - p);
       }
       p = q+1;
@@ -39,25 +77,54 @@ int
 main(int argc, char *argv[])
 {
   int fd, i;
-  char *pattern;
+  char *pattern = 0;
+  int caseInsensitive = 0; // -i
+  int showLineNumbers = 0; // -n
+  int invertMatch = 0; // -v
+  int firstFileIndex = argc;
 
-  if(argc <= 1){
-    printf(2, "usage: grep pattern [file ...]\n");
+  for (int argIndex = 1; argIndex < argc; argIndex++) {
+    if (argv[argIndex][0] == '-') {
+      for (int charIndex = 1; argv[argIndex][charIndex] != '\0'; charIndex++) {
+        char flagLetter = argv[argIndex][charIndex];
+        if (flagLetter == 'i') {
+          caseInsensitive = 1;
+        } else if (flagLetter == 'n') {
+          showLineNumbers = 1;
+        } else if (flagLetter == 'v') {
+          invertMatch = 1;
+        } else {
+          printf(2, "grep: invalid option -%c\n", flagLetter);
+          exit();
+        }
+      }
+    } else {
+      pattern = argv[argIndex];
+      firstFileIndex = argIndex + 1;
+      break;
+    }
+  }
+
+  if (pattern == 0) {
+    printf(2, "usage: grep [-inv] pattern [file ...]\n");
     exit();
   }
-  pattern = argv[1];
 
-  if(argc <= 2){
-    grep(pattern, 0);
+  if (caseInsensitive) {
+    toLowerString(pattern, pattern);
+  }
+
+  if (firstFileIndex >= argc) {
+    grep(pattern, 0, caseInsensitive, showLineNumbers, invertMatch);
     exit();
   }
 
-  for(i = 2; i < argc; i++){
+  for(i = firstFileIndex; i < argc; i++){
     if((fd = open(argv[i], 0)) < 0){
       printf(1, "grep: cannot open %s\n", argv[i]);
       exit();
     }
-    grep(pattern, fd);
+    grep(pattern, fd, caseInsensitive, showLineNumbers, invertMatch);
     close(fd);
   }
   exit();
