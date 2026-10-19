@@ -11,4 +11,6 @@
 #define LOGSIZE      (MAXOPBLOCKS*3)  // max data blocks in on-disk log
 #define NBUF         (MAXOPBLOCKS*3)  // size of disk block cache
 #define FSSIZE       1000  // size of file system in blocks
+#define MIN_JOB_LENGTH  1   // smallest predicted job length (SJF)
+#define MAX_JOB_LENGTH  20  // largest predicted job length (SJF)
 

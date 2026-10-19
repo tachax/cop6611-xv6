@@ -90,6 +90,10 @@ ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
 CFLAGS += -fno-pie -nopie
 endif
 
+# Scheduler selection: make qemu SCHEDULER=DEFAULT or SCHEDULER=SJF
+SCHEDULER ?= DEFAULT
+CFLAGS += -D$(SCHEDULER)
+
 xv6.img: bootblock kernel
 	dd if=/dev/zero of=xv6.img count=10000
 	dd if=bootblock of=xv6.img conv=notrunc
@@ -185,6 +189,7 @@ UPROGS=\
 	_sleep\
 	_sort\
 	_ticks_running_test\
+	_simple_scheduler_test\
 
 fs.img: mkfs README sortText.txt sortDups.txt sortNumsText.txt sortNums.txt $(UPROGS)
 	./mkfs fs.img README sortText.txt sortDups.txt sortNumsText.txt sortNums.txt $(UPROGS)

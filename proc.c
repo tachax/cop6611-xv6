@@ -20,6 +20,15 @@ extern void trapret(void);
 
 static void wakeup1(void *chan);
 
+static uint randState = 1;
+static uint
+kernelRand(void)
+{
+  randState = randState * 1664525 + 1013904223;
+  return randState;
+}
+
+
 void
 pinit(void)
 {
@@ -89,6 +98,7 @@ found:
   p->state = EMBRYO;
   p->pid = nextpid++;
   p->ticks_running = 0;
+  p->jobLength = MIN_JOB_LENGTH + (kernelRand() % (MAX_JOB_LENGTH - MIN_JOB_LENGTH + 1));
 
   release(&ptable.lock);
 
@@ -331,8 +341,34 @@ scheduler(void)
     // Enable interrupts on this processor.
     sti();
 
-    // Loop over process table looking for process to run.
     acquire(&ptable.lock);
+#ifdef SJF
+    // Shortest Job First
+    struct proc *shortestJob = 0;
+    for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+      if(p->state != RUNNABLE)
+        continue;
+      if(shortestJob == 0 || p->jobLength < shortestJob->jobLength)
+        shortestJob = p;
+    }
+
+    if(shortestJob != 0){
+      // Switch to chosen process.  It is the process's job
+      // to release ptable.lock and then reacquire it
+      // before jumping back to us.
+      c->proc = shortestJob;
+      switchuvm(shortestJob);
+      shortestJob->state = RUNNING;
+
+      swtch(&(c->scheduler), shortestJob->context);
+      switchkvm();
+
+      // Process is done running for now.
+      // It should have changed its p->state before coming back.
+      c->proc = 0;
+    }
+#else
+    // Loop over process table looking for process to run.
     for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
       if(p->state != RUNNABLE)
         continue;
@@ -351,6 +387,7 @@ scheduler(void)
       // It should have changed its p->state before coming back.
       c->proc = 0;
     }
+#endif
     release(&ptable.lock);
 
   }
@@ -508,6 +545,23 @@ ticks_running(int pid)
       int processTicks = p->ticks_running;  
       release(&ptable.lock);             
       return processTicks;                
+    }
+  }
+  release(&ptable.lock);
+  return -1;
+}
+
+int
+sjf_job_length(int pid)
+{
+  struct proc *p;
+
+  acquire(&ptable.lock);
+  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+    if(p->pid == pid && (p->state == RUNNABLE || p->state == RUNNING)){
+      int processLength = p->jobLength;  
+      release(&ptable.lock);             
+      return processLength;                
     }
   }
   release(&ptable.lock);

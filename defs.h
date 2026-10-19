@@ -121,6 +121,7 @@ int             wait(void);
 void            wakeup(void*);
 void            yield(void);
 int             ticks_running(int);
+int             sjf_job_length(int);
 
 // swtch.S
 void            swtch(struct context**, struct context*);
