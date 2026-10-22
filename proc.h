@@ -51,6 +51,8 @@ struct proc {
   char name[16];               // Process name (debugging)
   int ticks_running;           // Count ticks while running
   int jobLength;               // Predicted job length (used by SJF)
+  int priority;                // Scheduling priority
+  int quantumTicksUsed;        // Ticks used in the current RR quantum (PRIORITYRR)
 };
 
 // Process memory is laid out contiguously, low addresses first:

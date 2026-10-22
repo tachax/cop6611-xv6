@@ -13,4 +13,9 @@
 #define FSSIZE       1000  // size of file system in blocks
 #define MIN_JOB_LENGTH  1   // smallest predicted job length (SJF)
 #define MAX_JOB_LENGTH  20  // largest predicted job length (SJF)
+#define NUM_PRIORITIES 3  // number of priorities
+#define HIGHEST_PRIORITY  0   // 0 is the highest priority
+#define DEFAULT_PRIORITY  1   // priority given to new processes
+#define DEFAULT_QUANTUM   2   // default round-robin time quantum, in ticks
+#define MIN_QUANTUM       1   // smallest allowed quantum, in ticks
 

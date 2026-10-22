@@ -56,6 +56,7 @@ trap(struct trapframe *tf)
     }
     if (myproc() != 0 && myproc()->state == RUNNING) {
       myproc()->ticks_running++;
+      myproc()->quantumTicksUsed++;
     }
     lapiceoi();
     break;
@@ -103,14 +104,20 @@ trap(struct trapframe *tf)
   if(myproc() && myproc()->killed && (tf->cs&3) == DPL_USER)
     exit();
 
-#ifndef SJF
+#if defined(PRIORITYRR)
+  // yield only after the process has used its whole quantum
+  if(myproc() && myproc()->state == RUNNING &&
+     tf->trapno == T_IRQ0+IRQ_TIMER &&
+     myproc()->quantumTicksUsed >= schedQuantum)
+    yield();
+#elif !defined(SJF)
   // Force process to give up CPU on clock tick.
   // If interrupts were on while locks held, would need to check nlock.
-  // (Skipped under SJF)
   if(myproc() && myproc()->state == RUNNING &&
      tf->trapno == T_IRQ0+IRQ_TIMER)
     yield();
 #endif
+
 
   // Check if the process has been killed since we yielded
   if(myproc() && myproc()->killed && (tf->cs&3) == DPL_USER)

@@ -26,6 +26,9 @@ int uptime(void);
 int hello(void);
 int ticks_running(int);
 int sjf_job_length(int);
+int set_sched_priority(int);
+int get_sched_priority(int);
+int set_sched_quantum(int);
 
 // ulib.c
 int stat(const char*, struct stat*);

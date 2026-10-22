@@ -90,7 +90,7 @@ ifneq ($(shell $(CC) -dumpspecs 2>/dev/null | grep -e '[^f]nopie'),)
 CFLAGS += -fno-pie -nopie
 endif
 
-# Scheduler selection: make qemu SCHEDULER=DEFAULT or SCHEDULER=SJF
+# Scheduler selection: make qemu SCHEDULER=DEFAULT, SCHEDULER=SJF or SCHEDULER=PRIORITYRR
 SCHEDULER ?= DEFAULT
 CFLAGS += -D$(SCHEDULER)
 
@@ -190,6 +190,7 @@ UPROGS=\
 	_sort\
 	_ticks_running_test\
 	_simple_scheduler_test\
+	_advanced_scheduler_test\
 
 fs.img: mkfs README sortText.txt sortDups.txt sortNumsText.txt sortNums.txt $(UPROGS)
 	./mkfs fs.img README sortText.txt sortDups.txt sortNumsText.txt sortNums.txt $(UPROGS)

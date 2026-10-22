@@ -57,6 +57,36 @@ sys_sjf_job_length(void)
 }
 
 int
+sys_set_sched_priority(void)
+{
+  int priority;
+
+  if(argint(0, &priority) < 0)
+    return -1;
+  return set_sched_priority(priority);
+}
+
+int
+sys_get_sched_priority(void)
+{
+  int pid;
+
+  if(argint(0, &pid) < 0)
+    return -1;
+  return get_sched_priority(pid);
+}
+
+int
+sys_set_sched_quantum(void)
+{
+  int quantum;
+
+  if(argint(0, &quantum) < 0)
+    return -1;
+  return set_sched_quantum(quantum);
+}
+
+int
 sys_getpid(void)
 {
   return myproc()->pid;

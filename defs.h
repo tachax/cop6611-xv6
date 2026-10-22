@@ -122,6 +122,10 @@ void            wakeup(void*);
 void            yield(void);
 int             ticks_running(int);
 int             sjf_job_length(int);
+int             set_sched_priority(int);
+int             get_sched_priority(int);
+extern int      schedQuantum;
+int             set_sched_quantum(int);
 
 // swtch.S
 void            swtch(struct context**, struct context*);

@@ -28,6 +28,11 @@ kernelRand(void)
   return randState;
 }
 
+int schedQuantum = DEFAULT_QUANTUM;   // current RR quantum in ticks (PRIORITYRR)
+
+#ifdef PRIORITYRR
+static int nextIndex[NUM_PRIORITIES];
+#endif
 
 void
 pinit(void)
@@ -99,6 +104,8 @@ found:
   p->pid = nextpid++;
   p->ticks_running = 0;
   p->jobLength = MIN_JOB_LENGTH + (kernelRand() % (MAX_JOB_LENGTH - MIN_JOB_LENGTH + 1));
+  p->priority = DEFAULT_PRIORITY;
+  p->quantumTicksUsed = 0;
 
   release(&ptable.lock);
 
@@ -209,6 +216,7 @@ fork(void)
   }
   np->sz = curproc->sz;
   np->parent = curproc;
+  np->priority = curproc->priority;
   *np->tf = *curproc->tf;
 
   // Clear %eax so that fork returns 0 in the child.
@@ -365,6 +373,44 @@ scheduler(void)
 
       // Process is done running for now.
       // It should have changed its p->state before coming back.
+      c->proc = 0;
+    }
+#elif defined(PRIORITYRR)
+    // Multi-level priority with round robin inside each level.
+    int bestPriority = NUM_PRIORITIES;
+    for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+      if(p->state == RUNNABLE && p->priority < bestPriority)
+        bestPriority = p->priority;
+    }
+
+    if(bestPriority < NUM_PRIORITIES){
+      // 2. Round robin
+      struct proc *chosen = 0;
+      int searchIndex;
+      for(int offset = 0; offset < NPROC; offset++){
+        searchIndex = (nextIndex[bestPriority] + offset) % NPROC;
+        p = &ptable.proc[searchIndex];
+        if(p->state == RUNNABLE && p->priority == bestPriority){
+          chosen = p;
+          nextIndex[bestPriority] = (searchIndex + 1) % NPROC;
+          break;
+        }
+      }
+
+      // 3. Run it with a new quantum.
+      chosen->quantumTicksUsed = 0;
+
+      // Switch to chosen process.  It is the process's job
+      // to release ptable.lock and then reacquire it
+      // before jumping back to us.
+      c->proc = chosen;
+      switchuvm(chosen);
+      chosen->state = RUNNING;
+
+      swtch(&(c->scheduler), chosen->context);
+      switchkvm();
+
+      // Process is done running for now.
       c->proc = 0;
     }
 #else
@@ -566,6 +612,49 @@ sjf_job_length(int pid)
   }
   release(&ptable.lock);
   return -1;
+}
+
+int
+set_sched_priority(int priority)
+{
+  if(priority < HIGHEST_PRIORITY || priority >= NUM_PRIORITIES){
+    return -1;
+  }
+
+  acquire(&ptable.lock);
+  myproc()->priority = priority;
+  release(&ptable.lock);             
+  return 0;  
+}
+
+int
+get_sched_priority(int pid)
+{
+  struct proc *p;
+
+  acquire(&ptable.lock);
+  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+    if(p->pid == pid && (p->state == RUNNABLE || p->state == RUNNING)){
+      int processPriority = p->priority;  
+      release(&ptable.lock);             
+      return processPriority;                
+    }
+  }
+  release(&ptable.lock);
+  return -1;
+}
+
+int
+set_sched_quantum(int quantum)
+{
+  if(quantum < MIN_QUANTUM){
+    return -1;
+  }
+
+  acquire(&ptable.lock);
+  schedQuantum = quantum;
+  release(&ptable.lock);             
+  return 0;  
 }
 
 //PAGEBREAK: 36
