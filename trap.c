@@ -14,6 +14,37 @@ extern uint vectors[];  // in vectors.S: array of 256 entry pointers
 struct spinlock tickslock;
 uint ticks;
 
+// walkpgdir() lives in vm.c; mappages() needs it to find the
+// page table entry for each address.
+pte_t *walkpgdir(pde_t *pgdir, const void *va, int alloc);
+
+// Create PTEs for virtual addresses starting at va that refer to
+// physical addresses starting at pa. va and size might not
+// be page-aligned.
+// Moved here from vm.c so the page fault handler in trap() can
+// map a newly allocated page into the process page table.
+int
+mappages(pde_t *pgdir, void *va, uint size, uint pa, int perm)
+{
+  char *a, *last;
+  pte_t *pte;
+
+  a = (char*)PGROUNDDOWN((uint)va);
+  last = (char*)PGROUNDDOWN(((uint)va) + size - 1);
+  for(;;){
+    if((pte = walkpgdir(pgdir, a, 1)) == 0)
+      return -1;
+    if(*pte & PTE_P)
+      panic("remap");
+    *pte = pa | perm | PTE_P;
+    if(a == last)
+      break;
+    a += PGSIZE;
+    pa += PGSIZE;
+  }
+  return 0;
+}
+
 void
 tvinit(void)
 {
@@ -91,6 +122,23 @@ trap(struct trapframe *tf)
       panic("trap");
     }
     // In user space, assume process misbehaved.
+
+    // Lazy page allocation: a page fault from user space on an address
+    // below the process size means sbrk() grew the process but never
+    // allocated the page. Allocate and map it now, then return so the
+    // process retries the instruction that faulted.
+    if(tf->trapno == T_PGFLT && rcr2() < myproc()->sz){
+      uint faultPage = PGROUNDDOWN(rcr2());
+      char *newPage = kalloc();
+      if(newPage != 0){
+        memset(newPage, 0, PGSIZE);
+        if(mappages(myproc()->pgdir, (char*)faultPage, PGSIZE,
+                    V2P(newPage), PTE_W|PTE_U) == 0)
+          break;
+        kfree(newPage);
+      }
+    }
+
     cprintf("pid %d %s: trap %d err %d on cpu %d "
             "eip 0x%x addr 0x%x--kill proc\n",
             myproc()->pid, myproc()->name, tf->trapno,
