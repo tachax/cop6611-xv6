@@ -161,9 +161,16 @@ trap(struct trapframe *tf)
     // ALLOCATOR=LOCALITY), then return so the process retries the
     // instruction that faulted.
     if(tf->trapno == T_PGFLT && rcr2() < myproc()->sz){
-      if(allocLazyPages(myproc(), PGROUNDDOWN(rcr2())) > 0)
+      uint faultAddr = rcr2();
+      int pagesMapped = allocLazyPages(myproc(), PGROUNDDOWN(faultAddr));
+      if(pagesMapped > 0){
+        cprintf("[%s] pid %d %s: page fault at 0x%x, mapped %d page(s) from 0x%x\n",
+                ALLOCATOR_NAME, myproc()->pid, myproc()->name,
+                faultAddr, pagesMapped, PGROUNDDOWN(faultAddr));
         break;
+      }
     }
+
 
     cprintf("pid %d %s: trap %d err %d on cpu %d "
             "eip 0x%x addr 0x%x--kill proc\n",
