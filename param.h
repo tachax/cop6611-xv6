@@ -19,3 +19,10 @@
 #define DEFAULT_QUANTUM   2   // default round-robin time quantum, in ticks
 #define MIN_QUANTUM       1   // smallest allowed quantum, in ticks
 
+#define LAZY_PAGES_PER_FAULT      1
+#define LOCALITY_PAGES_PER_FAULT  3
+#ifdef LOCALITY
+#define PAGES_PER_FAULT  LOCALITY_PAGES_PER_FAULT
+#else
+#define PAGES_PER_FAULT  LAZY_PAGES_PER_FAULT
+#endif

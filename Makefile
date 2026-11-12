@@ -94,6 +94,10 @@ endif
 SCHEDULER ?= DEFAULT
 CFLAGS += -D$(SCHEDULER)
 
+# Allocator selection: make qemu ALLOCATOR=LAZY or ALLOCATOR=LOCALITY
+ALLOCATOR ?= LAZY
+CFLAGS += -D$(ALLOCATOR)
+
 xv6.img: bootblock kernel
 	dd if=/dev/zero of=xv6.img count=10000
 	dd if=bootblock of=xv6.img conv=notrunc

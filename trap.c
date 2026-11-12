@@ -45,6 +45,38 @@ mappages(pde_t *pgdir, void *va, uint size, uint pa, int perm)
   return 0;
 }
 
+int
+allocLazyPages(struct proc *p, uint firstPage)
+{
+  int pagesMapped = 0;
+  int pageIndex;
+
+  for(pageIndex = 0; pageIndex < PAGES_PER_FAULT; pageIndex++){
+    uint pageAddr = firstPage + pageIndex * PGSIZE;
+    if(pageAddr >= p->sz)
+      break;
+
+    pte_t *pte = walkpgdir(p->pgdir, (char*)pageAddr, 0);
+    if(pte != 0 && (*pte & PTE_P)){
+      if(pageIndex == 0)
+        return 0;
+      continue;
+    }
+
+    char *newPage = kalloc();
+    if(newPage == 0)
+      break;
+    memset(newPage, 0, PGSIZE);
+    if(mappages(p->pgdir, (char*)pageAddr, PGSIZE, V2P(newPage), PTE_W|PTE_U) != 0){
+      kfree(newPage);
+      break;
+    }
+    pagesMapped++;
+  }
+  return pagesMapped;
+}
+
+
 void
 tvinit(void)
 {
@@ -125,18 +157,12 @@ trap(struct trapframe *tf)
 
     // Lazy page allocation: a page fault from user space on an address
     // below the process size means sbrk() grew the process but never
-    // allocated the page. Allocate and map it now, then return so the
-    // process retries the instruction that faulted.
+    // allocated the page. Map it now (plus the next pages under
+    // ALLOCATOR=LOCALITY), then return so the process retries the
+    // instruction that faulted.
     if(tf->trapno == T_PGFLT && rcr2() < myproc()->sz){
-      uint faultPage = PGROUNDDOWN(rcr2());
-      char *newPage = kalloc();
-      if(newPage != 0){
-        memset(newPage, 0, PGSIZE);
-        if(mappages(myproc()->pgdir, (char*)faultPage, PGSIZE,
-                    V2P(newPage), PTE_W|PTE_U) == 0)
-          break;
-        kfree(newPage);
-      }
+      if(allocLazyPages(myproc(), PGROUNDDOWN(rcr2())) > 0)
+        break;
     }
 
     cprintf("pid %d %s: trap %d err %d on cpu %d "
